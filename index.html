@@ -1,0 +1,1786 @@
+<!DOCTYPE html>
+<html lang="no">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Feiloversikt med filter</title>
+    <style>
+      html,
+      body {
+        width: 100%;
+        overflow-x: hidden;
+      }
+
+      body {
+        margin: 0;
+        font-family: Arial, sans-serif;
+        background: #f5f7fb;
+        color: #1f2937;
+      }
+
+      .container {
+        width: 100%;
+        max-width: none;
+        margin: 0;
+        padding: 16px;
+        box-sizing: border-box;
+      }
+
+      h1 {
+        margin: 0 0 6px;
+      }
+
+      .sub {
+        margin: 0 0 14px;
+        color: #4b5563;
+      }
+
+      .drop-zone {
+        border: 2px dashed #93c5fd;
+        border-radius: 10px;
+        background: #eff6ff;
+        padding: 22px;
+        text-align: center;
+        transition: 0.15s ease;
+        cursor: pointer;
+      }
+
+      .drop-zone.dragover {
+        background: #dbeafe;
+        border-color: #3b82f6;
+      }
+
+      .muted {
+        color: #6b7280;
+        font-size: 0.92rem;
+      }
+
+      .summary {
+        margin: 14px 0;
+        display: flex;
+        gap: 14px;
+        flex-wrap: wrap;
+      }
+
+      .card {
+        background: #fff;
+        border: 1px solid #e5e7eb;
+        border-radius: 8px;
+        padding: 10px 12px;
+      }
+
+      .controls {
+        display: flex;
+        gap: 10px;
+        margin: 14px 0;
+      }
+
+      .toggle-btn {
+        border: 1px solid #d1d5db;
+        background: #fff;
+        border-radius: 6px;
+        padding: 8px 14px;
+        font-size: 0.9rem;
+        cursor: pointer;
+      }
+
+      .toggle-btn.active {
+        border-color: #2563eb;
+        background: #dbeafe;
+        color: #1e40af;
+        font-weight: 600;
+      }
+
+      .layout {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) minmax(280px, 360px);
+        gap: 16px;
+      }
+
+      .panel {
+        background: #fff;
+        border: 1px solid #e5e7eb;
+        border-radius: 10px;
+        padding: 12px;
+      }
+
+      canvas {
+        width: 100%;
+        max-width: 340px;
+        height: auto;
+        display: block;
+        margin: 0 auto;
+      }
+
+      .legend {
+        margin-top: 10px;
+        display: grid;
+        gap: 6px;
+        font-size: 0.9rem;
+      }
+
+      .legend-item {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        cursor: pointer;
+        user-select: none;
+      }
+
+      .legend-item.inactive {
+        text-decoration: line-through;
+        opacity: 0.55;
+      }
+
+      .legend-color {
+        width: 12px;
+        height: 12px;
+        border-radius: 3px;
+        flex: 0 0 auto;
+      }
+
+      .group {
+        margin-bottom: 14px;
+        border: 1px solid #e5e7eb;
+        border-radius: 8px;
+        overflow: hidden;
+      }
+
+      .group h3 {
+        margin: 0;
+        padding: 10px 12px;
+        background: #f9fafb;
+        border-bottom: 1px solid #e5e7eb;
+        font-size: 1rem;
+      }
+
+      .section-head {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px;
+        margin-bottom: 10px;
+      }
+
+      .section-head h2 {
+        margin: 0;
+      }
+
+      .chips {
+        display: flex;
+        gap: 8px;
+        flex-wrap: wrap;
+      }
+
+      .chip {
+        border: 1px solid #d1d5db;
+        background: #fff;
+        border-radius: 999px;
+        padding: 6px 10px;
+        font-size: 0.85rem;
+        cursor: pointer;
+      }
+
+      .chip.active {
+        border-color: #2563eb;
+        background: #dbeafe;
+        color: #1e40af;
+      }
+
+      .tabs-container {
+        display: flex;
+        gap: 6px;
+        margin-bottom: 14px;
+        flex-wrap: wrap;
+        border-bottom: 1px solid #e5e7eb;
+        padding-bottom: 8px;
+      }
+
+      .tab {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        padding: 6px 12px;
+        background: #f3f4f6;
+        border: 1px solid #d1d5db;
+        border-bottom: 2px solid #d1d5db;
+        border-radius: 6px 6px 0 0;
+        cursor: pointer;
+        font-size: 0.9rem;
+        transition: 0.1s ease;
+      }
+
+      .tab:hover {
+        background: #e5e7eb;
+      }
+
+      .tab.active {
+        background: #fff;
+        border-color: #2563eb;
+        border-bottom-color: #fff;
+        color: #1e40af;
+        font-weight: 600;
+      }
+
+      .tab-close {
+        font-size: 0.8rem;
+        opacity: 0.6;
+        cursor: pointer;
+        padding: 0 2px;
+        user-select: none;
+      }
+
+      .tab-close:hover {
+        opacity: 1;
+      }
+
+      .tab.drag-over {
+        border-color: #2563eb;
+        background: #bfdbfe;
+      }
+
+      .tab.dragging {
+        opacity: 0.4;
+      }
+
+      table {
+        width: 100%;
+        border-collapse: collapse;
+        table-layout: fixed;
+      }
+
+      th,
+      td {
+        text-align: left;
+        border-bottom: 1px solid #f3f4f6;
+        padding: 8px 10px;
+        vertical-align: top;
+        font-size: 0.9rem;
+        overflow-wrap: anywhere;
+        word-break: break-word;
+      }
+
+      tr.row-excluded {
+        opacity: 0.55;
+      }
+
+      tr.row-excluded td {
+        text-decoration: line-through;
+      }
+
+      .row-toggle-btn {
+        background: none;
+        border: 1px solid #d1d5db;
+        border-radius: 4px;
+        padding: 3px 6px;
+        font-size: 0.75rem;
+        cursor: pointer;
+        color: #6b7280;
+        transition: 0.1s ease;
+        white-space: nowrap;
+      }
+
+      .row-toggle-btn:hover {
+        border-color: #9ca3af;
+        color: #4b5563;
+      }
+
+      .row-toggle-btn.excluded {
+        background: #fecaca;
+        border-color: #dc2626;
+        color: #b91c1c;
+      }
+
+      .row-trend-btn {
+        background: #eff6ff;
+        border: 1px solid #93c5fd;
+        border-radius: 4px;
+        padding: 3px 6px;
+        font-size: 0.75rem;
+        cursor: pointer;
+        color: #1d4ed8;
+        transition: 0.1s ease;
+        white-space: nowrap;
+      }
+
+      .row-trend-btn:hover {
+        background: #dbeafe;
+        border-color: #60a5fa;
+      }
+
+      .row-action-buttons {
+        display: flex;
+        gap: 6px;
+        justify-content: center;
+        flex-wrap: wrap;
+      }
+
+      .trend-row td {
+        background: #f8fbff;
+        border-bottom: 1px solid #dbeafe;
+      }
+
+      .inline-trend {
+        padding: 8px 4px;
+      }
+
+      .inline-trend-title {
+        font-size: 0.82rem;
+        margin-bottom: 6px;
+        color: #1e3a8a;
+      }
+
+      .inline-trend-canvas {
+        width: 100%;
+        max-width: 100%;
+        height: auto;
+        display: block;
+      }
+
+      th {
+        background: #fcfcfd;
+      }
+
+      .prefix {
+        display: inline-block;
+        max-width: 100%;
+        white-space: normal;
+      }
+
+      .error {
+        margin-top: 10px;
+        color: #b91c1c;
+      }
+
+      .pie-wrap {
+        position: relative;
+      }
+
+      .pie-tooltip {
+        position: fixed;
+        display: none;
+        pointer-events: none;
+        z-index: 10;
+        max-width: 360px;
+        background: #111827;
+        color: #f9fafb;
+        border-radius: 8px;
+        padding: 8px 10px;
+        font-size: 0.82rem;
+        line-height: 1.35;
+        box-shadow: 0 8px 20px rgba(0, 0, 0, 0.2);
+        white-space: pre-line;
+      }
+
+      .trend-wrap {
+        margin-top: 14px;
+        border-top: 1px solid #e5e7eb;
+        padding-top: 10px;
+      }
+
+      .trend-wrap h3 {
+        margin: 0 0 6px;
+        font-size: 0.95rem;
+      }
+
+      .trend-canvas {
+        width: 100%;
+        max-width: 100%;
+        height: auto;
+        display: block;
+      }
+
+      @media (max-width: 980px) {
+        .layout {
+          grid-template-columns: 1fr;
+        }
+      }
+
+      @media (max-width: 640px) {
+        .container {
+          padding: 10px;
+        }
+
+        .panel,
+        .drop-zone,
+        .card {
+          border-radius: 8px;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <div class="container">
+      <h1>Feiloversikt med filter</h1>
+      <p class="sub">Dra inn CSV-fil og velg mellom Lønn eller Andre feil.</p>
+
+      <div id="dropZone" class="drop-zone">
+        <strong>Dra CSV hit</strong>
+        <div class="muted">eller klikk for å velge fil</div>
+        <input id="fileInput" type="file" accept=".csv" style="display: none" />
+      </div>
+
+      <div id="tabsContainer" class="tabs-container"></div>
+
+      <div id="errorBox" class="error"></div>
+
+      <div class="summary" id="summary"></div>
+
+      <div class="controls">
+        <button id="lonnBtn" class="toggle-btn active" type="button">
+          Lønn
+        </button>
+        <button id="andreBtn" class="toggle-btn" type="button">Andre</button>
+      </div>
+
+      <div class="layout">
+        <div class="panel">
+          <div class="section-head">
+            <h2>Grupperinger</h2>
+            <div class="chips">
+              <button id="viewAllChip" class="chip active" type="button">
+                Alle (sortert på Count)
+              </button>
+              <button id="viewGroupedChip" class="chip" type="button">
+                Type feil
+              </button>
+              <button id="viewMethodChip" class="chip" type="button">
+                Metode
+              </button>
+            </div>
+          </div>
+          <div id="groups"></div>
+        </div>
+
+        <div class="panel">
+          <h2 style="margin-top: 0">Pie chart</h2>
+          <div class="pie-wrap">
+            <canvas id="pieCanvas" width="340" height="340"></canvas>
+            <div id="pieTooltip" class="pie-tooltip"></div>
+          </div>
+          <div id="legend" class="legend"></div>
+          <div id="trendWrap" class="trend-wrap" style="display: none">
+            <h3 id="trendTitle">Tidslinje</h3>
+            <canvas
+              id="trendCanvas"
+              class="trend-canvas"
+              width="700"
+              height="230"
+            ></canvas>
+            <div id="trendMeta" class="muted"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <script>
+      const dropZone = document.getElementById("dropZone");
+      const fileInput = document.getElementById("fileInput");
+      const errorBox = document.getElementById("errorBox");
+      const summaryEl = document.getElementById("summary");
+      const groupsEl = document.getElementById("groups");
+      const pieCanvas = document.getElementById("pieCanvas");
+      const legendEl = document.getElementById("legend");
+      const pieTooltip = document.getElementById("pieTooltip");
+      const trendWrap = document.getElementById("trendWrap");
+      const trendTitle = document.getElementById("trendTitle");
+      const trendCanvas = document.getElementById("trendCanvas");
+      const trendMeta = document.getElementById("trendMeta");
+      const viewAllChip = document.getElementById("viewAllChip");
+      const viewGroupedChip = document.getElementById("viewGroupedChip");
+      const viewMethodChip = document.getElementById("viewMethodChip");
+      const lonnBtn = document.getElementById("lonnBtn");
+      const andreBtn = document.getElementById("andreBtn");
+      const tabsContainer = document.getElementById("tabsContainer");
+
+      let openFiles = []; // [{fileName, allRows, header, hiddenPieKeys}, ...]
+      let activeFileIndex = -1;
+      let viewMode = "all";
+      let filterMode = "lonn";
+      let currentPieSegments = [];
+      let currentPieEntries = [];
+      let currentPieTotal = 0;
+      let currentPieMode = "all";
+      const colorByKey = new Map();
+      let selectedTrend = null;
+      let expandedTrendRowKey = null;
+
+      function getCurrentFileData() {
+        if (activeFileIndex < 0 || activeFileIndex >= openFiles.length)
+          return null;
+        return openFiles[activeFileIndex];
+      }
+
+      function getAllRows() {
+        const fileData = getCurrentFileData();
+        return fileData?.allRows ?? [];
+      }
+
+      function getCurrentRows() {
+        const fileData = getCurrentFileData();
+        if (!fileData) return [];
+        const header = Object.keys(fileData.allRows[0] ?? {});
+        return filterRowsByMode(fileData.allRows, header);
+      }
+
+      function getHiddenPieKeysByMode() {
+        const fileData = getCurrentFileData();
+        if (!fileData?.hiddenPieKeys)
+          return { all: new Set(), grouped: new Set(), method: new Set() };
+        return fileData.hiddenPieKeys;
+      }
+
+      function makeRowKey(row) {
+        return `${safe(row.OuterMessagePrefix)}|${safe(row.OuterType)}|${safe(
+          row.Method
+        )}|${safe(row.OuterMessage)}`;
+      }
+
+      function getVisibleRows(rows) {
+        const fileData = getCurrentFileData();
+        if (!fileData?.excludedRowKeys) return rows;
+        return rows.filter(
+          (row) => !fileData.excludedRowKeys.has(makeRowKey(row))
+        );
+      }
+
+      function toggleRowExclusion(rowKey) {
+        const fileData = getCurrentFileData();
+        if (!fileData?.excludedRowKeys) return;
+        if (fileData.excludedRowKeys.has(rowKey)) {
+          fileData.excludedRowKeys.delete(rowKey);
+        } else {
+          fileData.excludedRowKeys.add(rowKey);
+        }
+        updateViewMode(viewMode);
+      }
+
+      function rowLabel(row) {
+        return safe(row.OuterMessagePrefix);
+      }
+
+      function fileTimelineLabel(fileName) {
+        return String(fileName || "")
+          .replace(/\.csv$/i, "")
+          .trim();
+      }
+
+      function countForRowKeyInFile(fileData, rowKey) {
+        const header = Object.keys(fileData.allRows[0] ?? {});
+        const filteredRows = filterRowsByMode(fileData.allRows, header);
+        return filteredRows
+          .filter((row) => makeRowKey(row) === rowKey)
+          .reduce((sum, row) => sum + numberValue(row.Count), 0);
+      }
+
+      function renderTrendChart() {
+        if (!selectedTrend || !openFiles.length) {
+          trendWrap.style.display = "none";
+          return;
+        }
+
+        trendWrap.style.display = "block";
+        trendTitle.textContent = `Tidslinje: ${selectedTrend.label}`;
+
+        const points = openFiles.map((fileData, index) => ({
+          xLabel: fileData.fileName,
+          count: countForRowKeyInFile(fileData, selectedTrend.rowKey),
+          active: index === activeFileIndex,
+          index,
+        }));
+
+        const ctx = trendCanvas.getContext("2d");
+        const width = trendCanvas.width;
+        const height = trendCanvas.height;
+        ctx.clearRect(0, 0, width, height);
+
+        const padding = { top: 20, right: 18, bottom: 55, left: 52 };
+        const plotW = width - padding.left - padding.right;
+        const plotH = height - padding.top - padding.bottom;
+        const maxY = Math.max(...points.map((p) => p.count), 1);
+
+        ctx.strokeStyle = "#d1d5db";
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.moveTo(padding.left, padding.top);
+        ctx.lineTo(padding.left, padding.top + plotH);
+        ctx.lineTo(padding.left + plotW, padding.top + plotH);
+        ctx.stroke();
+
+        const stepX = points.length > 1 ? plotW / (points.length - 1) : 0;
+
+        ctx.strokeStyle = "#2563eb";
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        points.forEach((point, idx) => {
+          const x =
+            padding.left + (points.length > 1 ? idx * stepX : plotW / 2);
+          const y = padding.top + plotH - (point.count / maxY) * plotH;
+          if (idx === 0) ctx.moveTo(x, y);
+          else ctx.lineTo(x, y);
+        });
+        ctx.stroke();
+
+        points.forEach((point, idx) => {
+          const x =
+            padding.left + (points.length > 1 ? idx * stepX : plotW / 2);
+          const y = padding.top + plotH - (point.count / maxY) * plotH;
+
+          ctx.beginPath();
+          ctx.arc(x, y, point.active ? 5 : 4, 0, Math.PI * 2);
+          ctx.fillStyle = point.active ? "#1d4ed8" : "#3b82f6";
+          ctx.fill();
+
+          ctx.fillStyle = "#374151";
+          ctx.font = "11px Arial";
+          ctx.textAlign = "center";
+          ctx.fillText(String(point.count), x, y - 8);
+
+          const shortLabel =
+            point.xLabel.length > 14
+              ? `${point.xLabel.slice(0, 12)}…`
+              : point.xLabel;
+          ctx.save();
+          ctx.translate(x, padding.top + plotH + 12);
+          ctx.rotate(-0.35);
+          ctx.fillStyle = "#6b7280";
+          ctx.font = "10px Arial";
+          ctx.textAlign = "right";
+          ctx.fillText(shortLabel, 0, 0);
+          ctx.restore();
+        });
+
+        trendMeta.textContent = `Sammenligner Count for valgt rad på tvers av ${points.length} filer (rekkefølge fra fanene).`;
+      }
+
+      function renderInlineTrendCanvas(canvas, rowKey) {
+        if (!canvas || !rowKey || !openFiles.length) return;
+
+        const points = openFiles.map((fileData, index) => ({
+          xLabel: fileTimelineLabel(fileData.fileName),
+          count: countForRowKeyInFile(fileData, rowKey),
+          active: index === activeFileIndex,
+        }));
+
+        const ctx = canvas.getContext("2d");
+        const width = canvas.width;
+        const height = canvas.height;
+        ctx.clearRect(0, 0, width, height);
+
+        const padding = { top: 18, right: 14, bottom: 48, left: 48 };
+        const plotW = width - padding.left - padding.right;
+        const plotH = height - padding.top - padding.bottom;
+        const maxY = Math.max(...points.map((p) => p.count), 1);
+
+        ctx.strokeStyle = "#d1d5db";
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.moveTo(padding.left, padding.top);
+        ctx.lineTo(padding.left, padding.top + plotH);
+        ctx.lineTo(padding.left + plotW, padding.top + plotH);
+        ctx.stroke();
+
+        const stepX = points.length > 1 ? plotW / (points.length - 1) : 0;
+
+        ctx.strokeStyle = "#2563eb";
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        points.forEach((point, idx) => {
+          const x =
+            padding.left + (points.length > 1 ? idx * stepX : plotW / 2);
+          const y = padding.top + plotH - (point.count / maxY) * plotH;
+          if (idx === 0) ctx.moveTo(x, y);
+          else ctx.lineTo(x, y);
+        });
+        ctx.stroke();
+
+        points.forEach((point, idx) => {
+          const x =
+            padding.left + (points.length > 1 ? idx * stepX : plotW / 2);
+          const y = padding.top + plotH - (point.count / maxY) * plotH;
+
+          ctx.beginPath();
+          ctx.arc(x, y, point.active ? 5 : 4, 0, Math.PI * 2);
+          ctx.fillStyle = point.active ? "#1d4ed8" : "#3b82f6";
+          ctx.fill();
+
+          ctx.fillStyle = "#374151";
+          ctx.font = "11px Arial";
+          ctx.textAlign = "center";
+          ctx.fillText(String(point.count), x, y - 8);
+
+          const shortLabel =
+            point.xLabel.length > 16
+              ? `${point.xLabel.slice(0, 14)}…`
+              : point.xLabel;
+          ctx.save();
+          ctx.translate(x, padding.top + plotH + 12);
+          ctx.rotate(-0.25);
+          ctx.fillStyle = "#6b7280";
+          ctx.font = "10px Arial";
+          ctx.textAlign = "right";
+          ctx.fillText(shortLabel, 0, 0);
+          ctx.restore();
+        });
+      }
+
+      function renderExpandedTrendCharts() {
+        document.querySelectorAll(".inline-trend-canvas").forEach((canvas) => {
+          const rowKey = canvas.dataset.rowKey;
+          renderInlineTrendCanvas(canvas, rowKey);
+        });
+      }
+
+      function attachRowActionListeners() {
+        document.querySelectorAll(".row-toggle-btn").forEach((btn) => {
+          btn.addEventListener("click", (e) => {
+            e.stopPropagation();
+            const rowKey = btn.dataset.rowKey;
+            toggleRowExclusion(rowKey);
+          });
+        });
+
+        document.querySelectorAll(".row-trend-btn").forEach((btn) => {
+          btn.addEventListener("click", (e) => {
+            e.stopPropagation();
+            const rowKey = btn.dataset.rowKey;
+            const label = btn.dataset.rowLabel || "Rad";
+            selectedTrend = { rowKey, label };
+
+            if (expandedTrendRowKey === rowKey) {
+              expandedTrendRowKey = null;
+            } else {
+              expandedTrendRowKey = rowKey;
+            }
+
+            updateViewMode(viewMode);
+          });
+        });
+      }
+
+      function parseCsv(content, delimiter = ";") {
+        const rows = [];
+        let row = [];
+        let field = "";
+        let inQuotes = false;
+
+        for (let i = 0; i < content.length; i += 1) {
+          const char = content[i];
+          const next = content[i + 1];
+
+          if (char === '"') {
+            if (inQuotes && next === '"') {
+              field += '"';
+              i += 1;
+            } else {
+              inQuotes = !inQuotes;
+            }
+            continue;
+          }
+
+          if (!inQuotes && char === delimiter) {
+            row.push(field);
+            field = "";
+            continue;
+          }
+
+          if (!inQuotes && (char === "\n" || char === "\r")) {
+            if (char === "\r" && next === "\n") i += 1;
+            row.push(field);
+            rows.push(row);
+            row = [];
+            field = "";
+            continue;
+          }
+
+          field += char;
+        }
+
+        if (field.length > 0 || row.length > 0) {
+          row.push(field);
+          rows.push(row);
+        }
+
+        return rows;
+      }
+
+      function toObjects(rows) {
+        if (!rows.length) return [];
+        const [header, ...dataRows] = rows;
+        return dataRows.map((row) => {
+          const item = {};
+          header.forEach((key, index) => {
+            item[key] = row[index] ?? "";
+          });
+          return item;
+        });
+      }
+
+      function numberValue(value) {
+        const n = Number(String(value || "").replace(",", "."));
+        return Number.isFinite(n) ? n : 0;
+      }
+
+      function safe(value, fallback = "(tom)") {
+        const text = String(value ?? "").trim();
+        return text || fallback;
+      }
+
+      function colorFor(index, total) {
+        const hue = Math.round((index * 360) / Math.max(total, 1));
+        return `hsl(${hue} 70% 55%)`;
+      }
+
+      function normalizeMessageForGrouping(value) {
+        return String(value ?? "")
+          .trim()
+          .toLowerCase()
+          .replace(/\(\s*\d+\s*\)/g, "(#)")
+          .replace(/\s+/g, " ")
+          .replace(/[.!?;:,]+$/g, "");
+      }
+
+      function methodGroupLabel(methodValue) {
+        const method = safe(methodValue, "Ukjent");
+        const classPart = method.split("+<")[0].trim();
+        const parts = classPart.split(".").filter(Boolean);
+
+        if (parts.length >= 2) {
+          return parts.slice(0, -1).join(".");
+        }
+
+        return classPart;
+      }
+
+      function filterRowsByMode(rows, header) {
+        const outerMessageIndex = header.findIndex(
+          (name) => String(name).trim().toLowerCase() === "outermessage"
+        );
+        const outerMessageKeywords = [
+          "employee",
+          "payroll",
+          "employment",
+          "a-melding",
+          "RF-1211",
+          "wagetype",
+        ];
+
+        const isIncludedRow = (obj) => {
+          const matchesSalary = Object.values(obj).some((value) =>
+            /salary/i.test(String(value))
+          );
+          if (matchesSalary) return true;
+
+          if (outerMessageIndex < 0) return false;
+          const outerMessageValue = String(
+            obj.OuterMessage ?? ""
+          ).toLowerCase();
+          return outerMessageKeywords.some((keyword) =>
+            outerMessageValue.includes(keyword)
+          );
+        };
+
+        if (filterMode === "lonn") {
+          return rows.filter(isIncludedRow);
+        } else {
+          return rows.filter((row) => !isIncludedRow(row));
+        }
+      }
+
+      let dragSrcIndex = null;
+
+      function renderTabs() {
+        tabsContainer.innerHTML = openFiles
+          .map((fileData, index) => {
+            const isActive = index === activeFileIndex;
+            return `
+              <div class="tab ${
+                isActive ? "active" : ""
+              }" data-index="${index}" draggable="true">
+                <span>${escapeHtml(fileData.fileName)}</span>
+                <span class="tab-close" data-close="${index}">×</span>
+              </div>
+            `;
+          })
+          .join("");
+
+        document.querySelectorAll(".tab-close").forEach((closeBtn) => {
+          closeBtn.addEventListener("click", (e) => {
+            e.stopPropagation();
+            const idx = parseInt(closeBtn.dataset.close, 10);
+            closeFile(idx);
+          });
+        });
+
+        document.querySelectorAll(".tab").forEach((tab) => {
+          tab.addEventListener("click", () => {
+            const idx = parseInt(tab.dataset.index, 10);
+            switchToFile(idx);
+          });
+
+          tab.addEventListener("dragstart", (e) => {
+            dragSrcIndex = parseInt(tab.dataset.index, 10);
+            tab.classList.add("dragging");
+            e.dataTransfer.effectAllowed = "move";
+          });
+
+          tab.addEventListener("dragend", () => {
+            tab.classList.remove("dragging");
+            document
+              .querySelectorAll(".tab")
+              .forEach((t) => t.classList.remove("drag-over"));
+          });
+
+          tab.addEventListener("dragover", (e) => {
+            e.preventDefault();
+            e.dataTransfer.dropEffect = "move";
+            document
+              .querySelectorAll(".tab")
+              .forEach((t) => t.classList.remove("drag-over"));
+            tab.classList.add("drag-over");
+          });
+
+          tab.addEventListener("dragleave", () => {
+            tab.classList.remove("drag-over");
+          });
+
+          tab.addEventListener("drop", (e) => {
+            e.preventDefault();
+            e.stopPropagation();
+            const dropIndex = parseInt(tab.dataset.index, 10);
+            if (dragSrcIndex === null || dragSrcIndex === dropIndex) return;
+
+            const moved = openFiles.splice(dragSrcIndex, 1)[0];
+            openFiles.splice(dropIndex, 0, moved);
+
+            if (activeFileIndex === dragSrcIndex) {
+              activeFileIndex = dropIndex;
+            } else if (
+              dragSrcIndex < activeFileIndex &&
+              dropIndex >= activeFileIndex
+            ) {
+              activeFileIndex -= 1;
+            } else if (
+              dragSrcIndex > activeFileIndex &&
+              dropIndex <= activeFileIndex
+            ) {
+              activeFileIndex += 1;
+            }
+
+            dragSrcIndex = null;
+            renderTabs();
+            renderTrendChart();
+            if (expandedTrendRowKey) renderExpandedTrendCharts();
+          });
+        });
+      }
+
+      function switchToFile(index) {
+        if (index < 0 || index >= openFiles.length) return;
+        activeFileIndex = index;
+        renderTabs();
+        updateViewMode(viewMode);
+      }
+
+      function closeFile(index) {
+        if (openFiles.length === 1) {
+          errorBox.textContent = "Du må ha minst en fil åpen.";
+          return;
+        }
+        openFiles.splice(index, 1);
+        if (activeFileIndex >= openFiles.length) {
+          activeFileIndex = openFiles.length - 1;
+        }
+        renderTabs();
+        if (activeFileIndex >= 0) {
+          switchToFile(activeFileIndex);
+        }
+      }
+
+      function renderSummary(fileName, rows) {
+        const fileData = getCurrentFileData();
+        const excludedKeys = fileData?.excludedRowKeys ?? new Set();
+        const visibleRows = rows.filter(
+          (row) => !excludedKeys.has(makeRowKey(row))
+        );
+        const totalEvents = visibleRows.reduce(
+          (sum, row) => sum + numberValue(row.Count),
+          0
+        );
+        const uniqueTypes = new Set(
+          visibleRows.map((row) => safe(row.OuterType))
+        ).size;
+        const filterLabel = filterMode === "lonn" ? "Lønn" : "Andre";
+
+        summaryEl.innerHTML = `
+          <div class="card"><strong>Fil:</strong> ${fileName}</div>
+          <div class="card"><strong>Filter:</strong> ${filterLabel}</div>
+          <div class="card"><strong>Rader:</strong> ${visibleRows.length}/${rows.length}</div>
+          <div class="card"><strong>Sum Count:</strong> ${totalEvents}</div>
+          <div class="card"><strong>OuterType:</strong> ${uniqueTypes}</div>
+        `;
+      }
+
+      function escapeHtml(text) {
+        const map = {
+          "&": "&amp;",
+          "<": "&lt;",
+          ">": "&gt;",
+          '"': "&quot;",
+          "'": "&#039;",
+        };
+        return String(text ?? "").replace(/[&<>"']/g, (char) => map[char]);
+      }
+
+      function buildPieData(rows, mode) {
+        const fileData = getCurrentFileData();
+        const excludedKeys = fileData?.excludedRowKeys ?? new Set();
+        const visibleRows = rows.filter(
+          (row) => !excludedKeys.has(makeRowKey(row))
+        );
+
+        if (mode === "all") {
+          const entries = visibleRows
+            .map((row, index) => ({
+              key: `all:${index}:${safe(row.OuterMessagePrefix)}`,
+              label: safe(row.OuterMessagePrefix),
+              value: numberValue(row.Count),
+              details: {
+                outerType: safe(row.OuterType),
+                method: safe(row.Method),
+                count: safe(row.Count, "0"),
+                outerMessage: safe(row.OuterMessage),
+              },
+              rowIndex: index,
+            }))
+            .filter((entry) => entry.value > 0)
+            .sort((a, b) => b.value - a.value);
+
+          return entries;
+        }
+
+        if (mode === "method") {
+          const totals = new Map();
+          for (const row of visibleRows) {
+            const methodGroup = methodGroupLabel(row.Method);
+            const count = numberValue(row.Count);
+            if (!totals.has(methodGroup)) {
+              totals.set(methodGroup, {
+                label: methodGroup,
+                value: 0,
+                rows: 0,
+              });
+            }
+
+            const entry = totals.get(methodGroup);
+            entry.value += count;
+            entry.rows += 1;
+          }
+
+          return [...totals.values()]
+            .filter((entry) => entry.value > 0)
+            .sort((a, b) => b.value - a.value)
+            .map((entry) => ({
+              key: `method:${entry.label}`,
+              label: entry.label,
+              value: entry.value,
+              details: {
+                rows: entry.rows,
+                total: entry.value,
+              },
+            }));
+        }
+
+        const totals = new Map();
+        for (const row of visibleRows) {
+          const type = safe(row.OuterType);
+          const count = numberValue(row.Count);
+          if (!totals.has(type)) {
+            totals.set(type, { label: type, value: 0, rows: 0 });
+          }
+          const entry = totals.get(type);
+          entry.value += count;
+          entry.rows += 1;
+        }
+
+        return [...totals.values()]
+          .filter((entry) => entry.value > 0)
+          .sort((a, b) => b.value - a.value)
+          .map((entry) => ({
+            key: `grouped:${entry.label}`,
+            label: entry.label,
+            value: entry.value,
+            details: {
+              rows: entry.rows,
+              total: entry.value,
+            },
+          }));
+      }
+
+      function renderPie(entries, mode) {
+        currentPieMode = mode;
+        currentPieEntries = entries;
+        const colorByKey = new Map(
+          entries.map((entry, index) => [
+            entry.key,
+            colorFor(index, entries.length),
+          ])
+        );
+        const hiddenSet = getHiddenPieKeysByMode()[mode] || new Set();
+        const visibleEntries = entries.filter(
+          (entry) => !hiddenSet.has(entry.key)
+        );
+        const grandTotal = visibleEntries.reduce(
+          (sum, entry) => sum + entry.value,
+          0
+        );
+        currentPieTotal = grandTotal;
+
+        const ctx = pieCanvas.getContext("2d");
+        ctx.clearRect(0, 0, pieCanvas.width, pieCanvas.height);
+        currentPieSegments = [];
+
+        if (!entries.length) {
+          legendEl.innerHTML = "<div class='muted'>Ingen data å vise</div>";
+          pieTooltip.style.display = "none";
+          return;
+        }
+
+        if (grandTotal <= 0) {
+          legendEl.innerHTML = entries
+            .map((entry) => {
+              const color = colorByKey.get(entry.key);
+              return `
+                <div class="legend-item inactive" data-key="${escapeHtml(
+                  entry.key
+                )}">
+                  <span class="legend-color" style="background:${color}"></span>
+                  <span>${escapeHtml(entry.label)}: ${entry.value} (0.0%)</span>
+                </div>
+              `;
+            })
+            .join("");
+          pieTooltip.style.display = "none";
+          return;
+        }
+
+        const cx = pieCanvas.width / 2;
+        const cy = pieCanvas.height / 2;
+        const radius = Math.min(cx, cy) - 12;
+        let current = -Math.PI / 2;
+
+        visibleEntries.forEach((entry) => {
+          const angle = (entry.value / grandTotal) * Math.PI * 2;
+          const color = colorByKey.get(entry.key);
+          const startAngle = current;
+          const endAngle = current + angle;
+
+          ctx.beginPath();
+          ctx.moveTo(cx, cy);
+          ctx.arc(cx, cy, radius, startAngle, endAngle);
+          ctx.closePath();
+          ctx.fillStyle = color;
+          ctx.fill();
+
+          currentPieSegments.push({
+            startAngle,
+            endAngle,
+            color,
+            entry,
+            cx,
+            cy,
+            radius,
+          });
+
+          current = endAngle;
+        });
+
+        legendEl.innerHTML = entries
+          .map((entry) => {
+            const color = colorByKey.get(entry.key);
+            const isHidden = hiddenSet.has(entry.key);
+            const pct = isHidden
+              ? "0.0"
+              : ((entry.value / grandTotal) * 100).toFixed(1);
+            return `
+              <div class="legend-item ${
+                isHidden ? "inactive" : ""
+              }" data-key="${escapeHtml(entry.key)}">
+                <span class="legend-color" style="background:${color}"></span>
+                <span>${escapeHtml(entry.label)}: ${
+              entry.value
+            } (${pct}%)</span>
+              </div>
+            `;
+          })
+          .join("");
+      }
+
+      function getPieSegmentAtEvent(event) {
+        if (!currentPieSegments.length) return null;
+
+        const rect = pieCanvas.getBoundingClientRect();
+        const x = ((event.clientX - rect.left) / rect.width) * pieCanvas.width;
+        const y = ((event.clientY - rect.top) / rect.height) * pieCanvas.height;
+
+        const { cx, cy, radius } = currentPieSegments[0];
+        const dx = x - cx;
+        const dy = y - cy;
+        const distance = Math.sqrt(dx * dx + dy * dy);
+
+        if (distance > radius) return null;
+
+        let angle = Math.atan2(dy, dx);
+        if (angle < -Math.PI / 2) {
+          angle += Math.PI * 2;
+        }
+
+        return (
+          currentPieSegments.find(
+            (segment) => angle >= segment.startAngle && angle < segment.endAngle
+          ) || null
+        );
+      }
+
+      function showPieTooltip(event, segment) {
+        const offset = 14;
+        const edgePadding = 8;
+        const percentage = (
+          (segment.entry.value / currentPieTotal) *
+          100
+        ).toFixed(1);
+
+        if (viewMode === "all") {
+          pieTooltip.textContent =
+            `Melding: ${segment.entry.label}\n` +
+            `Count: ${segment.entry.details.count} (${percentage}%)\n` +
+            `OuterType: ${segment.entry.details.outerType}\n` +
+            `Method: ${segment.entry.details.method}\n` +
+            `OuterMessage: ${segment.entry.details.outerMessage}`;
+        } else if (viewMode === "method") {
+          pieTooltip.textContent =
+            `Metodegruppe: ${segment.entry.label}\n` +
+            `Sum Count: ${segment.entry.details.total} (${percentage}%)\n` +
+            `Antall rader: ${segment.entry.details.rows}`;
+        } else {
+          pieTooltip.textContent =
+            `OuterType: ${segment.entry.label}\n` +
+            `Sum Count: ${segment.entry.details.total} (${percentage}%)\n` +
+            `Antall rader: ${segment.entry.details.rows}`;
+        }
+
+        pieTooltip.style.display = "block";
+
+        const tooltipRect = pieTooltip.getBoundingClientRect();
+        let left = event.clientX + offset;
+        let top = event.clientY + offset;
+
+        if (left + tooltipRect.width > window.innerWidth - edgePadding) {
+          left = event.clientX - tooltipRect.width - offset;
+        }
+
+        if (top + tooltipRect.height > window.innerHeight - edgePadding) {
+          top = event.clientY - tooltipRect.height - offset;
+        }
+
+        left = Math.max(edgePadding, left);
+        top = Math.max(edgePadding, top);
+
+        pieTooltip.style.left = `${left}px`;
+        pieTooltip.style.top = `${top}px`;
+      }
+
+      function hidePieTooltip() {
+        pieTooltip.style.display = "none";
+      }
+
+      function renderAllRows(rows) {
+        const sorted = [...rows].sort(
+          (a, b) => numberValue(b.Count) - numberValue(a.Count)
+        );
+        const fileData = getCurrentFileData();
+        const excludedKeys = fileData?.excludedRowKeys ?? new Set();
+
+        const rowsHtml = sorted
+          .map((row) => {
+            const rowKey = makeRowKey(row);
+            const isExcluded = excludedKeys.has(rowKey);
+            const isExpanded = expandedTrendRowKey === rowKey;
+            const title = [
+              `OuterType: ${safe(row.OuterType)}`,
+              `Method: ${safe(row.Method)}`,
+              `Count: ${safe(row.Count, "0")}`,
+              `OuterMessage: ${safe(row.OuterMessage)}`,
+            ].join("\n");
+
+            const baseRow = `
+              <tr class="${
+                isExcluded ? "row-excluded" : ""
+              }" data-row-key="${escapeHtml(rowKey)}">
+                <td><span class="prefix" title="${escapeHtml(
+                  title
+                )}">${escapeHtml(safe(row.OuterMessagePrefix))}</span></td>
+                <td>${escapeHtml(safe(row.Count, "0"))}</td>
+                <td>${escapeHtml(safe(row.OuterType))}</td>
+                <td>${escapeHtml(safe(row.Method))}</td>
+                <td>
+                  <div class="row-action-buttons">
+                    <button class="row-toggle-btn ${
+                      isExcluded ? "excluded" : ""
+                    }" data-row-key="${escapeHtml(rowKey)}">${
+              isExcluded ? "Inkluder" : "Ekskluder"
+            }</button>
+                    <button class="row-trend-btn" data-row-key="${escapeHtml(
+                      rowKey
+                    )}" data-row-label="${escapeHtml(rowLabel(row))}">${
+              isExpanded ? "Skjul" : "Tidslinje"
+            }</button>
+                  </div>
+                </td>
+              </tr>
+            `;
+
+            const trendRow = isExpanded
+              ? `
+              <tr class="trend-row">
+                <td colspan="5">
+                  <div class="inline-trend">
+                    <div class="inline-trend-title">Tidslinje (Count) for: ${escapeHtml(
+                      rowLabel(row)
+                    )}</div>
+                    <canvas class="inline-trend-canvas" data-row-key="${escapeHtml(
+                      rowKey
+                    )}" width="980" height="220"></canvas>
+                  </div>
+                </td>
+              </tr>
+            `
+              : "";
+
+            return `${baseRow}${trendRow}`;
+          })
+          .join("");
+
+        const visibleCount = sorted.filter(
+          (row) => !excludedKeys.has(makeRowKey(row))
+        ).length;
+        const visibleSum = sorted
+          .filter((row) => !excludedKeys.has(makeRowKey(row)))
+          .reduce((sum, row) => sum + numberValue(row.Count), 0);
+
+        groupsEl.innerHTML = `
+          <section class="group">
+            <h3>Alle feilmeldinger (${visibleCount}/${rows.length} rader, Sum: ${visibleSum})</h3>
+            <table>
+              <thead>
+                <tr>
+                  <th>OuterMessagePrefix (hover for detaljer)</th>
+                  <th>Count</th>
+                  <th>OuterType</th>
+                  <th>Method</th>
+                  <th style="width: 80px; text-align: center;">Handling</th>
+                </tr>
+              </thead>
+              <tbody>${rowsHtml}</tbody>
+            </table>
+          </section>
+        `;
+
+        attachRowActionListeners();
+        renderExpandedTrendCharts();
+      }
+
+      function renderGroupedRows(rows) {
+        const byType = new Map();
+        const fileData = getCurrentFileData();
+        const excludedKeys = fileData?.excludedRowKeys ?? new Set();
+
+        for (const row of rows) {
+          const type = safe(row.OuterType);
+          if (!byType.has(type)) byType.set(type, []);
+          byType.get(type).push(row);
+        }
+
+        const groups = [...byType.entries()].sort(
+          (a, b) => b[1].length - a[1].length
+        );
+
+        groupsEl.innerHTML = groups
+          .map(([type, items]) => {
+            const sorted = [...items].sort(
+              (a, b) => numberValue(b.Count) - numberValue(a.Count)
+            );
+            const visibleCount = sorted.filter(
+              (row) => !excludedKeys.has(makeRowKey(row))
+            ).length;
+            const visibleSum = sorted
+              .filter((row) => !excludedKeys.has(makeRowKey(row)))
+              .reduce((sum, row) => sum + numberValue(row.Count), 0);
+
+            const rowsHtml = sorted
+              .map((row) => {
+                const rowKey = makeRowKey(row);
+                const isExcluded = excludedKeys.has(rowKey);
+                const isExpanded = expandedTrendRowKey === rowKey;
+                const title = [
+                  `OuterType: ${safe(row.OuterType)}`,
+                  `Method: ${safe(row.Method)}`,
+                  `Count: ${safe(row.Count, "0")}`,
+                  `OuterMessage: ${safe(row.OuterMessage)}`,
+                ].join("\n");
+
+                const baseRow = `
+                  <tr class="${
+                    isExcluded ? "row-excluded" : ""
+                  }" data-row-key="${escapeHtml(rowKey)}">
+                    <td><span class="prefix" title="${escapeHtml(
+                      title
+                    )}">${escapeHtml(safe(row.OuterMessagePrefix))}</span></td>
+                    <td>${escapeHtml(safe(row.Count, "0"))}</td>
+                    <td>${escapeHtml(safe(row.Method))}</td>
+                    <td>
+                      <div class="row-action-buttons">
+                        <button class="row-toggle-btn ${
+                          isExcluded ? "excluded" : ""
+                        }" data-row-key="${escapeHtml(rowKey)}">${
+                  isExcluded ? "Inkluder" : "Ekskluder"
+                }</button>
+                        <button class="row-trend-btn" data-row-key="${escapeHtml(
+                          rowKey
+                        )}" data-row-label="${escapeHtml(rowLabel(row))}">${
+                  isExpanded ? "Skjul" : "Tidslinje"
+                }</button>
+                      </div>
+                    </td>
+                  </tr>
+                `;
+
+                const trendRow = isExpanded
+                  ? `
+                  <tr class="trend-row">
+                    <td colspan="4">
+                      <div class="inline-trend">
+                        <div class="inline-trend-title">Tidslinje (Count) for: ${escapeHtml(
+                          rowLabel(row)
+                        )}</div>
+                        <canvas class="inline-trend-canvas" data-row-key="${escapeHtml(
+                          rowKey
+                        )}" width="980" height="220"></canvas>
+                      </div>
+                    </td>
+                  </tr>
+                `
+                  : "";
+
+                return `${baseRow}${trendRow}`;
+              })
+              .join("");
+
+            return `
+              <section class="group">
+                <h3>${escapeHtml(type)} (${visibleCount}/${
+              items.length
+            } rader, Sum: ${visibleSum})</h3>
+                <table>
+                  <thead>
+                    <tr>
+                      <th>OuterMessagePrefix (hover for detaljer)</th>
+                      <th>Count</th>
+                      <th>Method</th>
+                      <th style="width: 80px; text-align: center;">Handling</th>
+                    </tr>
+                  </thead>
+                  <tbody>${rowsHtml}</tbody>
+                </table>
+              </section>
+            `;
+          })
+          .join("");
+
+        attachRowActionListeners();
+        renderExpandedTrendCharts();
+      }
+
+      function renderMethodRows(rows) {
+        const byMethod = new Map();
+        const fileData = getCurrentFileData();
+        const excludedKeys = fileData?.excludedRowKeys ?? new Set();
+
+        for (const row of rows) {
+          const methodGroup = methodGroupLabel(row.Method);
+          if (!byMethod.has(methodGroup)) byMethod.set(methodGroup, []);
+          byMethod.get(methodGroup).push(row);
+        }
+
+        const groups = [...byMethod.entries()].sort((a, b) => {
+          const sumA = a[1].reduce(
+            (sum, item) => sum + numberValue(item.Count),
+            0
+          );
+          const sumB = b[1].reduce(
+            (sum, item) => sum + numberValue(item.Count),
+            0
+          );
+          return sumB - sumA;
+        });
+
+        groupsEl.innerHTML = groups
+          .map(([methodGroup, items]) => {
+            const sorted = [...items].sort(
+              (a, b) => numberValue(b.Count) - numberValue(a.Count)
+            );
+            const visibleCount = sorted.filter(
+              (row) => !excludedKeys.has(makeRowKey(row))
+            ).length;
+            const visibleSum = sorted
+              .filter((row) => !excludedKeys.has(makeRowKey(row)))
+              .reduce((sum, row) => sum + numberValue(row.Count), 0);
+
+            const rowsHtml = sorted
+              .map((row) => {
+                const rowKey = makeRowKey(row);
+                const isExcluded = excludedKeys.has(rowKey);
+                const isExpanded = expandedTrendRowKey === rowKey;
+                const title = [
+                  `Metodegruppe: ${methodGroup}`,
+                  `Method: ${safe(row.Method)}`,
+                  `OuterType: ${safe(row.OuterType)}`,
+                  `Count: ${safe(row.Count, "0")}`,
+                  `OuterMessage: ${safe(row.OuterMessage)}`,
+                ].join("\n");
+
+                const baseRow = `
+                  <tr class="${
+                    isExcluded ? "row-excluded" : ""
+                  }" data-row-key="${escapeHtml(rowKey)}">
+                    <td><span class="prefix" title="${escapeHtml(
+                      title
+                    )}">${escapeHtml(safe(row.OuterMessagePrefix))}</span></td>
+                    <td>${escapeHtml(safe(row.Count, "0"))}</td>
+                    <td>${escapeHtml(safe(row.Method))}</td>
+                    <td>${escapeHtml(safe(row.OuterType))}</td>
+                    <td>
+                      <div class="row-action-buttons">
+                        <button class="row-toggle-btn ${
+                          isExcluded ? "excluded" : ""
+                        }" data-row-key="${escapeHtml(rowKey)}">${
+                  isExcluded ? "Inkluder" : "Ekskluder"
+                }</button>
+                        <button class="row-trend-btn" data-row-key="${escapeHtml(
+                          rowKey
+                        )}" data-row-label="${escapeHtml(rowLabel(row))}">${
+                  isExpanded ? "Skjul" : "Tidslinje"
+                }</button>
+                      </div>
+                    </td>
+                  </tr>
+                `;
+
+                const trendRow = isExpanded
+                  ? `
+                  <tr class="trend-row">
+                    <td colspan="5">
+                      <div class="inline-trend">
+                        <div class="inline-trend-title">Tidslinje (Count) for: ${escapeHtml(
+                          rowLabel(row)
+                        )}</div>
+                        <canvas class="inline-trend-canvas" data-row-key="${escapeHtml(
+                          rowKey
+                        )}" width="980" height="220"></canvas>
+                      </div>
+                    </td>
+                  </tr>
+                `
+                  : "";
+
+                return `${baseRow}${trendRow}`;
+              })
+              .join("");
+
+            return `
+              <section class="group">
+                <h3>${escapeHtml(methodGroup)} (${visibleCount}/${
+              items.length
+            } rader, Sum: ${visibleSum})</h3>
+                <table>
+                  <thead>
+                    <tr>
+                      <th>OuterMessagePrefix (hover for detaljer)</th>
+                      <th>Count</th>
+                      <th>Method</th>
+                      <th>OuterType</th>
+                      <th style="width: 80px; text-align: center;">Handling</th>
+                    </tr>
+                  </thead>
+                  <tbody>${rowsHtml}</tbody>
+                </table>
+              </section>
+            `;
+          })
+          .join("");
+
+        attachRowActionListeners();
+        renderExpandedTrendCharts();
+      }
+
+      function updateViewMode(nextMode) {
+        viewMode = nextMode;
+        viewAllChip.classList.toggle("active", viewMode === "all");
+        viewGroupedChip.classList.toggle("active", viewMode === "grouped");
+        viewMethodChip.classList.toggle("active", viewMode === "method");
+
+        const currentRows = getCurrentRows();
+        const fileData = getCurrentFileData();
+        const fileName = fileData?.fileName ?? "";
+        renderSummary(fileName, currentRows);
+
+        if (!currentRows.length) {
+          groupsEl.innerHTML = "";
+          renderPie([], viewMode);
+          return;
+        }
+
+        if (viewMode === "grouped") {
+          renderGroupedRows(currentRows);
+        } else if (viewMode === "method") {
+          renderMethodRows(currentRows);
+        } else {
+          renderAllRows(currentRows);
+        }
+
+        const pieEntries = buildPieData(currentRows, viewMode);
+        renderPie(pieEntries, viewMode);
+
+        if (selectedTrend) {
+          const existsInCurrent = currentRows.some(
+            (row) => makeRowKey(row) === selectedTrend.rowKey
+          );
+          if (
+            !existsInCurrent &&
+            expandedTrendRowKey === selectedTrend.rowKey
+          ) {
+            expandedTrendRowKey = null;
+          }
+        }
+      }
+
+      function updateFilterMode(nextFilter) {
+        filterMode = nextFilter;
+        lonnBtn.classList.toggle("active", filterMode === "lonn");
+        andreBtn.classList.toggle("active", filterMode === "andre");
+        updateViewMode(viewMode);
+      }
+
+      async function handleFile(file) {
+        errorBox.textContent = "";
+        if (!file || !file.name.toLowerCase().endsWith(".csv")) {
+          errorBox.textContent = "Velg en gyldig CSV-fil.";
+          return;
+        }
+
+        try {
+          const text = await file.text();
+          const parsed = parseCsv(text, ";");
+          const rows = toObjects(parsed);
+
+          if (!rows.length) {
+            errorBox.textContent = "Filen ser tom ut eller mangler data.";
+            return;
+          }
+
+          const header = Object.keys(rows[0]);
+          const newFileData = {
+            fileName: file.name,
+            allRows: rows,
+            header: header,
+            hiddenPieKeys: {
+              all: new Set(),
+              grouped: new Set(),
+              method: new Set(),
+            },
+            excludedRowKeys: new Set(),
+          };
+
+          // Sjekk om filen allerede er åpen (bytt til den)
+          const existingIndex = openFiles.findIndex(
+            (f) => f.fileName === file.name
+          );
+          if (existingIndex >= 0) {
+            openFiles[existingIndex] = newFileData;
+            switchToFile(existingIndex);
+          } else {
+            openFiles.push(newFileData);
+            activeFileIndex = openFiles.length - 1;
+            renderTabs();
+          }
+
+          const currentRows = getCurrentRows();
+          renderSummary(file.name, currentRows);
+          updateViewMode(viewMode);
+        } catch (error) {
+          errorBox.textContent = `Klarte ikke å lese filen: ${error.message}`;
+        }
+      }
+
+      viewAllChip.addEventListener("click", () => updateViewMode("all"));
+      viewGroupedChip.addEventListener("click", () =>
+        updateViewMode("grouped")
+      );
+      viewMethodChip.addEventListener("click", () => updateViewMode("method"));
+      lonnBtn.addEventListener("click", () => updateFilterMode("lonn"));
+      andreBtn.addEventListener("click", () => updateFilterMode("andre"));
+
+      dropZone.addEventListener("click", () => fileInput.click());
+      fileInput.addEventListener("change", () => {
+        const file = fileInput.files?.[0];
+        handleFile(file);
+      });
+
+      dropZone.addEventListener("dragover", (event) => {
+        event.preventDefault();
+        dropZone.classList.add("dragover");
+      });
+
+      dropZone.addEventListener("dragleave", () => {
+        dropZone.classList.remove("dragover");
+      });
+
+      dropZone.addEventListener("drop", (event) => {
+        event.preventDefault();
+        dropZone.classList.remove("dragover");
+        const file = event.dataTransfer.files?.[0];
+        handleFile(file);
+      });
+
+      pieCanvas.addEventListener("mousemove", (event) => {
+        const segment = getPieSegmentAtEvent(event);
+        if (!segment) {
+          hidePieTooltip();
+          return;
+        }
+
+        showPieTooltip(event, segment);
+      });
+
+      pieCanvas.addEventListener("mouseleave", hidePieTooltip);
+
+      legendEl.addEventListener("click", (event) => {
+        const target = event.target.closest(".legend-item");
+        if (!target) return;
+
+        const key = target.getAttribute("data-key");
+        if (!key) return;
+
+        const hiddenSet = getHiddenPieKeysByMode()[currentPieMode] || new Set();
+        if (hiddenSet.has(key)) {
+          hiddenSet.delete(key);
+        } else {
+          hiddenSet.add(key);
+        }
+
+        hidePieTooltip();
+        renderPie(currentPieEntries, currentPieMode);
+      });
+    </script>
+  </body>
+</html>
