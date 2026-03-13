@@ -62,6 +62,108 @@
         flex-wrap: wrap;
       }
 
+      .top-analysis {
+        margin: 14px 0;
+        background: #fff;
+        border: 1px solid #e5e7eb;
+        border-radius: 10px;
+        padding: 12px;
+      }
+
+      .top-analysis h2 {
+        margin: 0 0 8px;
+        font-size: 1.05rem;
+      }
+
+      .analysis-sub {
+        margin: 0;
+        flex: 1 1 380px;
+      }
+
+      .analysis-top-row {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        flex-wrap: wrap;
+        margin: 0 0 10px;
+      }
+
+      .analysis-controls {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        margin: 0;
+        white-space: nowrap;
+      }
+
+      .analysis-controls select {
+        border: 1px solid #d1d5db;
+        border-radius: 6px;
+        padding: 4px 8px;
+        background: #fff;
+      }
+
+      .analysis-delta {
+        margin: 0;
+        font-size: 0.92rem;
+        white-space: nowrap;
+      }
+
+      .analysis-trend-wrap {
+        margin: 0;
+        border: 1px solid #e5e7eb;
+        border-radius: 8px;
+        padding: 8px;
+        background: #fcfcfd;
+      }
+
+      .analysis-content {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) minmax(360px, 42%);
+        gap: 10px;
+        align-items: start;
+      }
+
+      .analysis-trend-title {
+        margin: 0 0 6px;
+        font-size: 0.88rem;
+      }
+
+      .analysis-trend-canvas {
+        width: 100%;
+        max-width: 100%;
+        height: auto;
+        display: block;
+      }
+
+      .analysis-list {
+        list-style: none;
+        margin: 0;
+        padding: 0;
+        display: grid;
+        gap: 6px;
+      }
+
+      .analysis-item-btn {
+        width: 100%;
+        text-align: left;
+        border: 1px solid #d1d5db;
+        background: #f9fafb;
+        border-radius: 6px;
+        padding: 8px 10px;
+        font-size: 0.9rem;
+        cursor: pointer;
+      }
+
+      .analysis-item-btn:hover {
+        background: #eff6ff;
+        border-color: #93c5fd;
+      }
+
+      tr.row-highlight td {
+        background: #fef3c7 !important;
+      }
+
       .card {
         background: #fff;
         border: 1px solid #e5e7eb;
@@ -394,6 +496,10 @@
         .layout {
           grid-template-columns: 1fr;
         }
+
+        .analysis-content {
+          grid-template-columns: 1fr;
+        }
       }
 
       @media (max-width: 640px) {
@@ -432,6 +538,41 @@
         </button>
         <button id="andreBtn" class="toggle-btn" type="button">Andre</button>
       </div>
+
+      <section id="topAnalysis" class="top-analysis" style="display: none">
+        <h2>Analyse: nye bugs mot forrige fil</h2>
+        <div class="analysis-top-row">
+          <p id="analysisSub" class="muted analysis-sub"></p>
+          <p id="analysisDelta" class="analysis-delta"></p>
+          <div class="analysis-controls">
+            <label for="analysisLimitSelect">Vis maks:</label>
+            <select id="analysisLimitSelect">
+              <option value="5" selected>5</option>
+              <option value="10">10</option>
+              <option value="15">15</option>
+              <option value="20">20</option>
+            </select>
+          </div>
+        </div>
+        <div class="analysis-content">
+          <ul id="analysisList" class="analysis-list"></ul>
+          <div
+            id="analysisTrendWrap"
+            class="analysis-trend-wrap"
+            style="display: none"
+          >
+            <div class="analysis-trend-title">
+              Utvikling i total Count mellom alle filer
+            </div>
+            <canvas
+              id="analysisTrendCanvas"
+              class="analysis-trend-canvas"
+              width="980"
+              height="220"
+            ></canvas>
+          </div>
+        </div>
+      </section>
 
       <div class="layout">
         <div class="panel">
@@ -477,6 +618,17 @@
       const dropZone = document.getElementById("dropZone");
       const fileInput = document.getElementById("fileInput");
       const errorBox = document.getElementById("errorBox");
+      const topAnalysis = document.getElementById("topAnalysis");
+      const analysisSub = document.getElementById("analysisSub");
+      const analysisDelta = document.getElementById("analysisDelta");
+      const analysisTrendWrap = document.getElementById("analysisTrendWrap");
+      const analysisTrendCanvas = document.getElementById(
+        "analysisTrendCanvas"
+      );
+      const analysisLimitSelect = document.getElementById(
+        "analysisLimitSelect"
+      );
+      const analysisList = document.getElementById("analysisList");
       const summaryEl = document.getElementById("summary");
       const groupsEl = document.getElementById("groups");
       const pieCanvas = document.getElementById("pieCanvas");
@@ -504,11 +656,18 @@
       const colorByKey = new Map();
       let selectedTrend = null;
       let expandedTrendRowKey = null;
+      let analysisLimit = 5;
 
       function getCurrentFileData() {
         if (activeFileIndex < 0 || activeFileIndex >= openFiles.length)
           return null;
         return openFiles[activeFileIndex];
+      }
+
+      function getPreviousFileData() {
+        const prevIndex = activeFileIndex - 1;
+        if (prevIndex < 0 || prevIndex >= openFiles.length) return null;
+        return openFiles[prevIndex];
       }
 
       function getAllRows() {
@@ -536,12 +695,241 @@
         )}|${safe(row.OuterMessage)}`;
       }
 
+      function bugIdentity(row) {
+        return safe(row.OuterMessagePrefix, "").trim().toLowerCase();
+      }
+
+      function findRowElementByKey(rowKey) {
+        const rows = groupsEl.querySelectorAll("tr[data-row-key]");
+        return (
+          [...rows].find(
+            (row) => row.getAttribute("data-row-key") === rowKey
+          ) || null
+        );
+      }
+
+      function focusRowByKey(rowKey) {
+        if (!rowKey) return;
+
+        if (viewMode !== "all") {
+          updateViewMode("all");
+        }
+
+        requestAnimationFrame(() => {
+          const rowElement = findRowElementByKey(rowKey);
+          if (!rowElement) return;
+
+          rowElement.scrollIntoView({ behavior: "smooth", block: "center" });
+          rowElement.classList.add("row-highlight");
+          setTimeout(() => rowElement.classList.remove("row-highlight"), 1800);
+        });
+      }
+
+      function computeTopNewBugs(currentRows, previousRows, limit = 5) {
+        const previousBugSet = new Set(
+          previousRows.map((row) => bugIdentity(row)).filter(Boolean)
+        );
+
+        const totals = new Map();
+        for (const row of currentRows) {
+          const identity = bugIdentity(row);
+          if (!identity || previousBugSet.has(identity)) continue;
+
+          if (!totals.has(identity)) {
+            totals.set(identity, {
+              identity,
+              label: safe(row.OuterMessagePrefix),
+              totalCount: 0,
+              rowKey: makeRowKey(row),
+            });
+          }
+
+          const entry = totals.get(identity);
+          entry.totalCount += numberValue(row.Count);
+        }
+
+        return [...totals.values()]
+          .sort((a, b) => b.totalCount - a.totalCount)
+          .slice(0, limit);
+      }
+
+      function renderTopAnalysis(currentRows) {
+        const previousFile = getPreviousFileData();
+        const currentFile = getCurrentFileData();
+
+        if (!currentFile) {
+          topAnalysis.style.display = "none";
+          return;
+        }
+
+        topAnalysis.style.display = "block";
+        renderAnalysisTrendChart();
+
+        if (!previousFile) {
+          analysisSub.textContent =
+            "Ingen forrige fil i historikken. Åpne minst to filer for å se analyse.";
+          analysisDelta.textContent = "";
+          analysisList.innerHTML = "";
+          return;
+        }
+
+        const previousRows = filterRowsByMode(
+          previousFile.allRows,
+          previousFile.header
+        );
+        const topNew = computeTopNewBugs(
+          currentRows,
+          previousRows,
+          analysisLimit
+        );
+        const currentTotal = totalCount(getVisibleRowsForFile(currentFile));
+        const previousTotal = totalCount(getVisibleRowsForFile(previousFile));
+
+        analysisSub.textContent = `Sammenligner ${currentFile.fileName} mot ${previousFile.fileName}. Viser topp ${analysisLimit} nye bugs basert på OuterMessagePrefix.`;
+        analysisDelta.textContent = formatDeltaText(
+          currentTotal,
+          previousTotal
+        );
+
+        if (!topNew.length) {
+          analysisList.innerHTML =
+            "<li class='muted'>Ingen nye bugs i denne visningen.</li>";
+          return;
+        }
+
+        analysisList.innerHTML = topNew
+          .map(
+            (entry, index) => `
+              <li>
+                <button class="analysis-item-btn" data-row-key="${escapeHtml(
+                  entry.rowKey
+                )}">
+                  ${index + 1}. ${escapeHtml(entry.label)} — Sum Count: ${
+              entry.totalCount
+            }
+                </button>
+              </li>
+            `
+          )
+          .join("");
+      }
+
       function getVisibleRows(rows) {
         const fileData = getCurrentFileData();
         if (!fileData?.excludedRowKeys) return rows;
         return rows.filter(
           (row) => !fileData.excludedRowKeys.has(makeRowKey(row))
         );
+      }
+
+      function getVisibleRowsForFile(fileData) {
+        if (!fileData) return [];
+        const filteredRows = filterRowsByMode(
+          fileData.allRows,
+          fileData.header
+        );
+        if (!fileData.excludedRowKeys) return filteredRows;
+        return filteredRows.filter(
+          (row) => !fileData.excludedRowKeys.has(makeRowKey(row))
+        );
+      }
+
+      function totalCount(rows) {
+        return rows.reduce((sum, row) => sum + numberValue(row.Count), 0);
+      }
+
+      function formatDeltaText(currentTotal, previousTotal) {
+        const diff = currentTotal - previousTotal;
+
+        if (previousTotal === 0) {
+          if (currentTotal === 0) {
+            return "Totalt Count er uendret (0 i begge filer).";
+          }
+          return `Totalt Count: ${currentTotal} mot ${previousTotal} i forrige fil (ny økning fra 0).`;
+        }
+
+        const percent = (Math.abs(diff) / previousTotal) * 100;
+        const direction = diff >= 0 ? "flere" : "færre";
+        const sign = diff >= 0 ? "+" : "-";
+        return `Totalt Count: ${currentTotal} mot ${previousTotal} i forrige fil (${sign}${Math.abs(
+          diff
+        )} / ${percent.toFixed(1)}% ${direction}).`;
+      }
+
+      function renderAnalysisTrendChart() {
+        if (!openFiles.length) {
+          analysisTrendWrap.style.display = "none";
+          return;
+        }
+
+        const points = openFiles.map((fileData, index) => ({
+          label: fileTimelineLabel(fileData.fileName),
+          count: totalCount(getVisibleRowsForFile(fileData)),
+          active: index === activeFileIndex,
+        }));
+
+        analysisTrendWrap.style.display = "block";
+
+        const ctx = analysisTrendCanvas.getContext("2d");
+        const width = analysisTrendCanvas.width;
+        const height = analysisTrendCanvas.height;
+        ctx.clearRect(0, 0, width, height);
+
+        const padding = { top: 18, right: 14, bottom: 48, left: 48 };
+        const plotW = width - padding.left - padding.right;
+        const plotH = height - padding.top - padding.bottom;
+        const maxY = Math.max(...points.map((point) => point.count), 1);
+
+        ctx.strokeStyle = "#d1d5db";
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.moveTo(padding.left, padding.top);
+        ctx.lineTo(padding.left, padding.top + plotH);
+        ctx.lineTo(padding.left + plotW, padding.top + plotH);
+        ctx.stroke();
+
+        const stepX = points.length > 1 ? plotW / (points.length - 1) : 0;
+
+        ctx.strokeStyle = "#2563eb";
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        points.forEach((point, index) => {
+          const x =
+            padding.left + (points.length > 1 ? index * stepX : plotW / 2);
+          const y = padding.top + plotH - (point.count / maxY) * plotH;
+          if (index === 0) ctx.moveTo(x, y);
+          else ctx.lineTo(x, y);
+        });
+        ctx.stroke();
+
+        points.forEach((point, index) => {
+          const x =
+            padding.left + (points.length > 1 ? index * stepX : plotW / 2);
+          const y = padding.top + plotH - (point.count / maxY) * plotH;
+
+          ctx.beginPath();
+          ctx.arc(x, y, point.active ? 5 : 4, 0, Math.PI * 2);
+          ctx.fillStyle = point.active ? "#1d4ed8" : "#3b82f6";
+          ctx.fill();
+
+          ctx.fillStyle = "#374151";
+          ctx.font = "11px Arial";
+          ctx.textAlign = "center";
+          ctx.fillText(String(point.count), x, y - 8);
+
+          const shortLabel =
+            point.label.length > 16
+              ? `${point.label.slice(0, 14)}…`
+              : point.label;
+          ctx.save();
+          ctx.translate(x, padding.top + plotH + 12);
+          ctx.rotate(-0.25);
+          ctx.fillStyle = "#6b7280";
+          ctx.font = "10px Arial";
+          ctx.textAlign = "right";
+          ctx.fillText(shortLabel, 0, 0);
+          ctx.restore();
+        });
       }
 
       function toggleRowExclusion(rowKey) {
@@ -804,12 +1192,62 @@
         return rows;
       }
 
+      function detectDelimiter(content) {
+        const firstDataLine = String(content || "")
+          .split(/\r?\n/)
+          .map((line) => line.trim())
+          .find((line) => line.length > 0);
+
+        if (!firstDataLine) return ";";
+
+        let commaCount = 0;
+        let semicolonCount = 0;
+        let inQuotes = false;
+
+        for (let i = 0; i < firstDataLine.length; i += 1) {
+          const char = firstDataLine[i];
+          const next = firstDataLine[i + 1];
+
+          if (char === '"') {
+            if (inQuotes && next === '"') {
+              i += 1;
+            } else {
+              inQuotes = !inQuotes;
+            }
+            continue;
+          }
+
+          if (!inQuotes && char === ",") commaCount += 1;
+          if (!inQuotes && char === ";") semicolonCount += 1;
+        }
+
+        return commaCount > semicolonCount ? "," : ";";
+      }
+
+      function canonicalHeaderName(header) {
+        const normalized = String(header ?? "")
+          .trim()
+          .replace(/^\uFEFF/, "")
+          .toLowerCase();
+
+        const canonicalMap = {
+          outermessageprefix: "OuterMessagePrefix",
+          count: "Count",
+          outertype: "OuterType",
+          method: "Method",
+          outermessage: "OuterMessage",
+        };
+
+        return canonicalMap[normalized] || String(header ?? "").trim();
+      }
+
       function toObjects(rows) {
         if (!rows.length) return [];
         const [header, ...dataRows] = rows;
+        const normalizedHeader = header.map((key) => canonicalHeaderName(key));
         return dataRows.map((row) => {
           const item = {};
-          header.forEach((key, index) => {
+          normalizedHeader.forEach((key, index) => {
             item[key] = row[index] ?? "";
           });
           return item;
@@ -1630,6 +2068,7 @@
         viewMethodChip.classList.toggle("active", viewMode === "method");
 
         const currentRows = getCurrentRows();
+        renderTopAnalysis(currentRows);
         const fileData = getCurrentFileData();
         const fileName = fileData?.fileName ?? "";
         renderSummary(fileName, currentRows);
@@ -1680,7 +2119,8 @@
 
         try {
           const text = await file.text();
-          const parsed = parseCsv(text, ";");
+          const delimiter = detectDelimiter(text);
+          const parsed = parseCsv(text, delimiter);
           const rows = toObjects(parsed);
 
           if (!rows.length) {
@@ -1780,6 +2220,19 @@
 
         hidePieTooltip();
         renderPie(currentPieEntries, currentPieMode);
+      });
+
+      analysisList.addEventListener("click", (event) => {
+        const button = event.target.closest(".analysis-item-btn");
+        if (!button) return;
+        const rowKey = button.getAttribute("data-row-key");
+        focusRowByKey(rowKey);
+      });
+
+      analysisLimitSelect.addEventListener("change", () => {
+        const selected = Number(analysisLimitSelect.value);
+        analysisLimit = [5, 10, 15, 20].includes(selected) ? selected : 5;
+        renderTopAnalysis(getCurrentRows());
       });
     </script>
   </body>
